@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>校門口美食抽選器</title>
+<style>
+:root{--bg:#fff7ed;--card:#fff;--ink:#292524;--sub:#78716c;--main:#f97316;--main2:#ea580c;--line:#fed7aa;--soft:#ffedd5}
+*{box-sizing:border-box;margin:0}
+body{font-family:-apple-system,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;background:var(--bg);color:var(--ink);min-height:100vh;padding:20px 16px 40px}
+main{max-width:480px;margin:0 auto}
+h1{font-size:26px;text-align:center;margin:8px 0 4px}
+.tag{text-align:center;color:var(--sub);font-size:14px;margin-bottom:20px}
+.panel{background:var(--card);border-radius:18px;padding:16px;box-shadow:0 2px 10px rgba(0,0,0,.06);margin-bottom:16px}
+.group+.group{margin-top:16px}
+.label{font-size:14px;font-weight:700;margin-bottom:8px}
+.opts{display:flex;flex-wrap:wrap;gap:8px}
+.opts input{position:absolute;opacity:0;pointer-events:none}
+.opts label{padding:9px 16px;border:1.5px solid var(--line);border-radius:999px;font-size:15px;cursor:pointer;background:#fff;transition:.15s;user-select:none}
+.opts input:checked+label{background:var(--main);border-color:var(--main);color:#fff;font-weight:700}
+.opts input:focus-visible+label{outline:2px solid var(--main2);outline-offset:2px}
+#go{width:100%;border:0;border-radius:16px;padding:16px;font-size:20px;font-weight:800;color:#fff;background:linear-gradient(135deg,var(--main),var(--main2));box-shadow:0 6px 16px rgba(234,88,12,.35);cursor:pointer;margin-bottom:16px}
+#go:active{transform:scale(.97)}
+#go:disabled{opacity:.7}
+.result{background:var(--card);border-radius:18px;padding:22px 18px;box-shadow:0 2px 10px rgba(0,0,0,.06);text-align:center;min-height:120px}
+.result .hint{color:var(--sub);padding:18px 0;line-height:1.7}
+.shuffle{font-size:24px;font-weight:800;padding:26px 0;animation:bump .25s infinite alternate}
+@keyframes bump{from{transform:translateY(0) scale(1)}to{transform:translateY(-6px) scale(1.06)}}
+.pop{animation:pop .5s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
+.name{font-size:24px;font-weight:800;margin-bottom:12px}
+.chips{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.chip{background:var(--soft);color:var(--main2);border-radius:999px;padding:6px 12px;font-size:14px;font-weight:700}
+.why{background:#fffbeb;border-left:5px solid var(--main);border-radius:10px;padding:12px 14px;text-align:left;font-size:15px;line-height:1.7}
+.why b{display:block;color:var(--main2);margin-bottom:4px}
+.again{margin-top:12px;font-size:13px;color:var(--sub)}
+.foot{text-align:center;color:var(--sub);font-size:12px;margin-top:18px}
+</style>
+</head>
+<body>
+<main>
+  <h1>🍴 校門口美食抽選器</h1>
+  <p class="tag">不知道吃什麼？交給命運決定！</p>
+
+  <section class="panel">
+    <div class="group">
+      <div class="label">💰 預算上限</div>
+      <div class="opts" id="budget"></div>
+    </div>
+    <div class="group">
+      <div class="label">🚶 距離校門步程</div>
+      <div class="opts" id="walk"></div>
+    </div>
+    <div class="group">
+      <div class="label">🍜 餐點類型（可複選）</div>
+      <div class="opts" id="type"></div>
+    </div>
+  </section>
+
+  <button id="go">今天吃什麼？</button>
+  <section class="result" id="result" aria-live="polite">
+    <div class="hint">設定好條件，按下按鈕抽一間吧！</div>
+  </section>
+  <p class="foot">價格為單人預估，實際以店家現場為準</p>
+</main>
+
+<script>
+const shops = [
+  {name:"JT燉飯-台中一中街", type:"飯", min:150, max:300, wmin:2, wmax:3, why:"位於商圈核心，主打平價且多種口味的精緻燉飯，米飯口感濃郁入味，是學生聚餐與享用義式料理的好選擇。"},
+  {name:"Mr.38 咖哩美食餐廳（一中店）", type:"飯", min:250, max:400, wmin:3, wmax:4, why:"台中知名的咖哩專賣店，醬汁濃郁、層次豐富，提供多樣化的肉品主菜與焗烤選擇，用餐環境舒適。"},
+  {name:"一中飯飯", type:"飯", min:100, max:200, wmin:2, wmax:2, why:"主打大份量、高CP值的燒肉飯與蓋飯，肉香四溢且配菜豐富，深受學生族群與喜愛大口吃肉者的喜愛。"},
+  {name:"京厚屋-一中店", type:"飯", min:180, max:300, wmin:3, wmax:3, why:"日式豬排與定食專賣店，外皮酥脆、肉質扎實，店內通常享有豐富的自助吧或加飯優惠，CP值極高。"},
+  {name:"JAI宅 義大利麵 一中店", type:"麵", min:250, max:450, wmin:4, wmax:5, why:"網美風格的超人氣森林系餐廳，招牌橘醬義大利麵濃郁夠味，店內裝潢好拍，非常適合聚會與拍照。"},
+  {name:"8德司創意餐館（一中店）", type:"麵", min:250, max:450, wmin:4, wmax:4, why:"工業風裝潢，招牌義大利麵、海鮮盤與雞湯極具特色，部分餐點還能享有雞湯無限暢飲，份量澎湃。"},
+  {name:"柒壹肆 鍋燒麵 x 鍋物 x 丼飯", type:"麵", min:100, max:200, wmin:2, wmax:3, why:"主打暖心的鍋燒麵與各式丼飯，湯頭鮮甜、配料實在，是學生族群晚餐與宵夜的好去處。"},
+  {name:"泰丘鍋物", type:"鍋物", min:350, max:600, wmin:3, wmax:4, why:"主打南洋泰式風味火鍋（如綠咖哩、冬蔭功湯底），湯頭酸辣開胃，環境優雅舒適，適合喜愛異國風味的饕客。"},
+  {name:"那個鍋 - 一中店", type:"鍋物", min:200, max:350, wmin:4, wmax:4, why:"人氣麻辣個人鍋代表，辣度分級過癮，內用常可享白飯與招牌神麻麵無限續加，性價比高又飽足。"},
+  {name:"築間幸福鍋物 台中一中店", type:"鍋物", min:350, max:700, wmin:3, wmax:3, why:"營業至深夜的知名連鎖火鍋，提供豐富的自助吧（蔬菜、副食、冰淇淋無限供應），肉品新鮮且營業時間彈性。"}
+];
+
+const $ = id => document.getElementById(id);
+function build(id, name, items, multi){
+  $(id).innerHTML = items.map((it,i)=>{
+    const checked = multi || i===items.length-1 ? "checked" : "";
+    return `<span><input type="${multi?"checkbox":"radio"}" name="${name}" id="${name}${i}" value="${it[1]}" ${checked}><label for="${name}${i}">${it[0]}</label></span>`;
+  }).join("");
+}
+build("budget","budget",[["100元內",100],["150元內",150],["不限",9999]],false);
+build("walk","walk",[["5分鐘內",5],["10分鐘內",10],["不限",999]],false);
+build("type","type",[["麵","麵"],["飯","飯"],["鍋物","鍋物"]],true);
+
+function val(name){const e=document.querySelector(`input[name=${name}]:checked`);return e?+e.value:null}
+function types(){return [...document.querySelectorAll("input[name=type]:checked")].map(e=>e.value)}
+function matches(){
+  const b=val("budget"), w=val("walk"), t=types();
+  // 預算：店家最低價位在上限內即可點到；步程：以店家最長步程判斷
+  return shops.filter(s=>s.min<=b && s.wmax<=w && t.includes(s.type));
+}
+const fmtWalk = s => s.wmin===s.wmax ? `${s.wmin} 分鐘` : `${s.wmin}–${s.wmax} 分鐘`;
+function card(s){
+  return `<div class="pop"><div class="name">${s.name}</div>
+  <div class="chips"><span class="chip">💰 $${s.min}–${s.max}</span><span class="chip">🚶 步行 ${fmtWalk(s)}</span><span class="chip">🍽️ ${s.type}</span></div>
+  <div class="why"><b>⭐ 推薦理由</b>${s.why}</div>
+  <div class="again">不滿意？再抽一次！</div></div>`;
+}
+
+let busy=false;
+$("go").addEventListener("click",()=>{
+  if(busy) return;
+  const pool=matches(), r=$("result");
+  if(!pool.length){
+    r.innerHTML=`<div class="hint pop">😢 找不到符合條件的店家<br>試試放寬預算、步程，或多勾選幾種餐點類型吧！</div>`;
+    return;
+  }
+  busy=true; $("go").disabled=true; $("go").textContent="抽選中…";
+  const pick=pool[Math.floor(Math.random()*pool.length)];
+  let n=0;
+  const timer=setInterval(()=>{
+    r.innerHTML=`<div class="shuffle">${pool[Math.floor(Math.random()*pool.length)].name}</div>`;
+    if(++n>=14){
+      clearInterval(timer);
+      r.innerHTML=card(pick);
+      busy=false; $("go").disabled=false; $("go").textContent="今天吃什麼？";
+    }
+  },90);
+});
+</script>
+</body>
+</html>
